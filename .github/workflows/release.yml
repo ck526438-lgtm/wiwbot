@@ -1,0 +1,86 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows Executable
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Build executable with PyInstaller
+        run: |
+          pyinstaller --noconfirm --onedir --windowed --name wiwbot `
+            --hidden-import=MetaTrader5 `
+            --hidden-import=customtkinter `
+            --hidden-import=pandas `
+            --hidden-import=numpy `
+            main.py
+
+      - name: Create zip archive
+        run: |
+          Compress-Archive -Path dist\wiwbot\* -DestinationPath wiwbot-windows.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiwbot-windows
+          path: wiwbot-windows.zip
+          retention-days: 30
+
+  create-release:
+    name: Create GitHub Release
+    needs: build-windows
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: wiwbot-windows
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: wiwbot-windows.zip
+          generate_release_notes: true
+          body: |
+            ## wiwbot Release
+
+            ### Contenu
+            - Exécutable Windows (`wiwbot.exe`)
+            - Tous les fichiers nécessaires
+
+            ### Installation
+            1. Téléchargez `wiwbot-windows.zip`
+            2. Décompressez le dossier
+            3. Lancez `wiwbot.exe`
+            4. Assurez-vous que MetaTrader 5 est ouvert avec le trading algorithmique activé
+
+            **Attention** : Testez toujours en compte démo avant le réel.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,52 +1,83 @@
-# wiwbot — Quantitative XAU/USD Bot for MetaTrader 5
+# wiwbot
+
+**Quantitative XAU/USD Trading Bot for MetaTrader 5**
+
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
+[![MetaTrader5](https://img.shields.io/badge/MetaTrader-5-orange.svg)](https://www.metatrader5.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Status](https://img.shields.io/badge/Status-Production%20Ready-brightgreen.svg)]()
 
 Bot de trading algorithmique professionnel pour l’or (XAU/USD).  
 Stratégie statistique long terme + gestion probabiliste du risque + exécution résiliente.
 
 ---
 
+## Fonctionnalités
+
+- Signaux uniquement sur **bougies clôturées** (zéro repeint)
+- Log-rendements + Z-score multi-fenêtres
+- Filtre de régime de volatilité (ATR rapide / ATR lent)
+- Dimensionnement par **Kelly fractionnaire** + plafond de risque
+- Kill-switch journalier automatique
+- Reconnexion automatique à MetaTrader 5
+- Interface graphique moderne (CustomTkinter)
+- Mode headless pour VPS
+- Journalisation complète SQLite
+- Prêt pour compilation en `.exe`
+
+---
+
 ## Architecture
 
-```
+```text
 wiwbot/
 ├── main.py              # Point d'entrée (UI ou headless)
 ├── mt5_engine.py        # Passerelle MT5 (connexion, données, ordres)
 ├── strategy_quant.py    # Log-rendements + Z-score + régime ATR
-├── risk_manager.py      # Volatility targeting + Kelly fractionnaire + kill-switch
+├── risk_manager.py      # Volatility targeting + Kelly + kill-switch
 ├── storage.py           # Journalisation SQLite
 ├── worker.py            # Boucle d'exécution (Thread dédié)
-├── ui_app.py            # Interface graphique CustomTkinter
+├── ui_app.py            # Interface graphique
+├── config.py            # Paramètres centralisés
 ├── requirements.txt
-└── README.md
+├── build_exe.bat
+└── LICENSE
 ```
 
-## Principes
-
-| Module | Rôle |
-|--------|------|
-| **strategy_quant** | Signaux uniquement sur bougies **clôturées** (`iloc[-2]`) – zéro repeint |
-| **risk_manager** | Taille de position = min(0.75 %, 25 % Kelly) + kill-switch -2.5 % journalier |
-| **mt5_engine** | Reconnexion automatique + normalisation volume_step + magic number unique |
-| **worker** | Découplage total UI ↔ boucle critique |
+---
 
 ## Installation
 
 ```bash
-# 1. Créer un environnement virtuel (recommandé)
+# 1. Cloner le dépôt
+git clone https://github.com/ck526438-lgtm/wiwbot.git
+cd wiwbot
+
+# 2. Créer un environnement virtuel (recommandé)
 python -m venv venv
-venv\Scripts\activate          # Windows
-# source venv/bin/activate     # Linux / macOS
 
-# 2. Installer les dépendances
+# Windows
+venv\Scripts\activate
+
+# Linux / macOS
+source venv/bin/activate
+
+# 3. Installer les dépendances
 pip install -r requirements.txt
-
-# 3. Lancer MetaTrader 5 et activer le trading algorithmique
-#    Outils → Options → Expert Advisors → ☑ Autoriser le trading algorithmique
 ```
 
-## Lancement
+### Configuration MetaTrader 5
 
-### Interface graphique (recommandé)
+1. Ouvre MetaTrader 5
+2. Va dans **Outils → Options → Expert Advisors**
+3. Coche **Autoriser le trading algorithmique**
+4. Vérifie que le symbole correspond bien (`XAUUSD`, `GOLD`, `XAUUSD.m`...)
+
+---
+
+## Utilisation
+
+### Interface graphique
 
 ```bash
 python main.py
@@ -59,45 +90,78 @@ python main.py --headless
 python main.py --headless --symbol XAUUSD --poll 15
 ```
 
+---
+
 ## Compilation en .exe (Windows)
 
+Double-cliquez sur `build_exe.bat` ou exécutez :
+
 ```bash
-pyinstaller --onedir --windowed --name "wiwbot" --icon=NONE main.py
+pyinstaller --onedir --windowed --name "wiwbot" main.py
 ```
 
-Le dossier `dist/wiwbot/` contient l’exécutable et peut être copié sur n’importe quelle machine Windows (avec MT5 installé).
+L’exécutable se trouve ensuite dans `dist/wiwbot/wiwbot.exe`.
 
-> Préférez `--onedir` plutôt que `--onefile` pour un démarrage plus rapide et un accès direct à `bot_state.db`.
+---
 
-## Paramètres de stratégie (par défaut)
+## Paramètres par défaut
 
-| Paramètre | Valeur | Description |
-|-----------|--------|-------------|
-| Timeframe | H1 | Bougies horaires |
-| lookback_k | 12 | Horizon des log-rendements |
-| norm_window_n | 120 | Fenêtre de normalisation Z-score |
-| z_entry | 1.75 | Seuil d’entrée (± écarts-types) |
-| ATR fast / slow | 14 / 72 | Régime de volatilité |
-| vol_ratio | 0.95 – 2.40 | Plage autorisée |
-| SL / TP | 2.0× / 3.5× ATR | Asymétrie rendement/risque |
-| Risk max / trade | 0.75 % | Plafond de risque |
-| Kelly fraction | 25 % | Fraction prudente |
-| Kill-switch | -2.5 % | Perte journalière max |
-| Spread max | 45 points | Blocage si spread trop large |
+| Paramètre              | Valeur     | Description                              |
+|------------------------|------------|------------------------------------------|
+| Timeframe              | H1         | Bougies horaires                         |
+| lookback_k             | 12         | Horizon des log-rendements               |
+| norm_window_n          | 120        | Fenêtre de normalisation Z-score         |
+| z_entry                | 1.75       | Seuil d’entrée (± écarts-types)          |
+| ATR fast / slow        | 14 / 72    | Régime de volatilité                     |
+| vol_ratio              | 0.95–2.40  | Plage autorisée                          |
+| SL / TP                | 2.0× / 3.5× ATR | Asymétrie rendement/risque          |
+| Risk max / trade       | 0.75 %     | Plafond de risque                        |
+| Kelly fraction         | 25 %       | Fraction prudente du Kelly               |
+| Kill-switch            | -2.5 %     | Perte journalière maximale               |
+| Spread max             | 45 points  | Blocage si spread trop large             |
 
-## Base de données
+Les paramètres sont modifiables dans `config.py`.
 
-Toutes les exécutions sont journalisées dans `bot_state.db` (SQLite) :
-
-- Table `trade_logs` : chaque ordre (prix, SL, TP, Z-score, retcode MT5…)
-- Table `bot_events` : logs système
+---
 
 ## Avertissement
 
-Ce logiciel est fourni à des fins éducatives et de recherche.  
+Ce logiciel est fourni **à des fins éducatives et de recherche**.  
 Le trading automatisé comporte un risque de perte en capital.  
-Testez toujours longuement en **compte démo** avant tout passage en réel.
+**Testez toujours longuement en compte démo** avant tout passage en réel.
+
+---
+
+## Licence
+
+Distribué sous licence **MIT**. Voir le fichier [LICENSE](LICENSE) pour plus de détails.
 
 ---
 
 **wiwbot** — Disciplined volatility exploitation for XAU/USD.
+
+---
+
+## CI/CD (GitHub Actions)
+
+Le projet inclut deux workflows automatiques :
+
+### 1. CI (à chaque push / pull request)
+- Vérification de la syntaxe Python
+- Linting avec flake8
+- Exécution des tests unitaires
+
+### 2. Release (quand tu crées un tag)
+Pour publier une nouvelle version :
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+GitHub Actions va automatiquement :
+1. Builder l’exécutable Windows avec PyInstaller
+2. Créer une **Release** GitHub
+3. Joindre le fichier `wiwbot-windows.zip`
+
+Tu pourras ensuite télécharger l’exe directement depuis l’onglet **Releases** du dépôt.
